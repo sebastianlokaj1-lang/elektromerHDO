@@ -1,0 +1,1298 @@
+<!DOCTYPE html>
+<html lang="cs" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#090d16">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link id="favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2310b981'/%3E%3Cpath d='M35 12L20 35h12l-4 17 16-23H32z' fill='%23fff'/%3E%3C/svg%3E">
+<title>HDO Monitor · Chotouchov</title>
+<style>
+  :root, [data-theme="dark"] {
+    --bg: #090d16;
+    --card: rgba(20, 29, 47, 0.84);
+    --input-bg: rgba(9, 13, 22, 0.8);
+    --border: rgba(255, 255, 255, 0.08);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --nt: #10b981;
+    --warn: #f59e0b;
+    --vt: #ef4444;
+    --accent: #f97316;
+    --blue: #38bdf8;
+    --ambient: rgba(16, 185, 129, 0.16);
+    --btn-bg: rgba(255, 255, 255, 0.08);
+  }
+  [data-theme="light"] {
+    --bg: #f1f5f9;
+    --card: rgba(255, 255, 255, 0.94);
+    --input-bg: #ffffff;
+    --border: rgba(15, 23, 42, 0.12);
+    --text: #0f172a;
+    --muted: #475569;
+    --nt: #059669;
+    --warn: #d97706;
+    --vt: #dc2626;
+    --accent: #ea580c;
+    --blue: #0284c7;
+    --ambient: rgba(16, 185, 129, 0.12);
+    --btn-bg: rgba(15, 23, 42, 0.06);
+  }
+  [data-theme="oled"] {
+    --bg: #000000;
+    --card: #080808;
+    --input-bg: #000000;
+    --border: rgba(255, 255, 255, 0.13);
+    --text: #ffffff;
+    --muted: #888888;
+    --nt: #10b981;
+    --warn: #f59e0b;
+    --vt: #ef4444;
+    --accent: #f97316;
+    --blue: #38bdf8;
+    --ambient: rgba(0, 0, 0, 0);
+    --btn-bg: rgba(255, 255, 255, 0.1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Inter, sans-serif;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(circle at 50% -10%, var(--ambient), transparent 58%),
+      radial-gradient(circle at 85% 90%, rgba(56, 189, 248, 0.06), transparent 45%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px;
+    padding-top: max(18px, env(safe-area-inset-top));
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+  body.state-vt { --ambient: rgba(239, 68, 68, 0.18); }
+  body.state-warn { --ambient: rgba(245, 158, 11, 0.16); }
+  html[data-theme="oled"] body { background-image: none; }
+
+  .container { width: 100%; max-width: 940px; display: flex; flex-direction: column; gap: 16px; }
+
+  header {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    background: var(--card); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    padding: 14px 20px; border-radius: 18px; border: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .brand-icon {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(56,189,248,0.22));
+    border: 1px solid rgba(16,185,129,0.35);
+    display: grid; place-items: center;
+  }
+  .brand-title { font-size: 1.08rem; font-weight: 800; }
+  .code-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem;
+    background: var(--btn-bg); padding: 4px 9px; border-radius: 7px;
+    color: var(--muted); border: 1px solid var(--border);
+  }
+  .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .clock {
+    font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums;
+    background: var(--btn-bg); padding: 6px 12px; border-radius: 10px; border: 1px solid var(--border);
+  }
+
+  .tabs {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    background: var(--card); padding: 6px; border-radius: 16px; border: 1px solid var(--border);
+  }
+  .tab-btn {
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 11px 10px; border-radius: 11px; border: none;
+    background: transparent; color: var(--muted); font-size: 0.9rem;
+    font-weight: 700; cursor: pointer; transition: all 0.2s ease;
+  }
+  .tab-btn svg { width: 17px; height: 17px; flex-shrink: 0; }
+  .tab-btn:hover { color: var(--text); background: var(--btn-bg); }
+  .tab-btn.active {
+    background: linear-gradient(135deg, #f97316, #ea580c);
+    color: #fff; box-shadow: 0 4px 14px rgba(249, 115, 22, 0.35);
+  }
+  .tab-panel { display: none; flex-direction: column; gap: 16px; animation: fadeIn 0.2s ease; }
+  .tab-panel.active { display: flex; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  .status-card {
+    border-radius: 24px; padding: 30px 24px 24px; text-align: center;
+    border: 1.5px solid transparent; transition: all 0.35s ease;
+  }
+  .status-card.nt   { background: linear-gradient(160deg, rgba(16, 185, 129, 0.2), var(--card)); border-color: rgba(16, 185, 129, 0.55); }
+  .status-card.warn { background: linear-gradient(160deg, rgba(245, 158, 11, 0.2), var(--card)); border-color: rgba(245, 158, 11, 0.6); }
+  .status-card.vt   { background: linear-gradient(160deg, rgba(239, 68, 68, 0.22), var(--card)); border-color: rgba(239, 68, 68, 0.55); }
+
+  .live-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 12px; border-radius: 99px; font-size: 0.78rem; font-weight: 700;
+    letter-spacing: 1.3px; text-transform: uppercase; background: var(--btn-bg); color: var(--muted);
+  }
+  .pulse-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--nt); animation: pulse 2s infinite; }
+  .status-card.warn .pulse-dot { background: var(--warn); }
+  .status-card.vt   .pulse-dot { background: var(--vt); }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+  .status-main { font-size: clamp(1.9rem, 5.5vw, 3rem); font-weight: 900; margin: 12px 0 4px; }
+  .status-card.nt   .status-main { color: var(--nt); }
+  .status-card.warn .status-main { color: var(--warn); }
+  .status-card.vt   .status-main { color: var(--vt); }
+
+  .semafor-sub { font-size: 1rem; font-weight: 700; margin-bottom: 10px; color: var(--text); }
+  .countdown-box { font-size: 1.05rem; color: var(--muted); }
+  .countdown-time { font-family: ui-monospace, monospace; font-size: 1.75rem; font-weight: 800; color: var(--text); margin: 0 6px; }
+  .window-progress { max-width: 440px; margin: 16px auto 0; height: 7px; border-radius: 99px; background: var(--btn-bg); overflow: hidden; }
+  .window-progress-fill { height: 100%; border-radius: 99px; background: var(--nt); transition: width 0.8s linear; }
+  .status-card.warn .window-progress-fill { background: var(--warn); }
+  .status-card.vt   .window-progress-fill { background: var(--vt); }
+
+  .card { background: var(--card); border-radius: 20px; padding: 20px 22px; border: 1px solid var(--border); }
+  .card-title { font-size: 0.92rem; font-weight: 700; color: var(--muted); margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+
+  .appliances-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 9px; }
+  .app-chip {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 12px; border-radius: 12px; background: var(--btn-bg);
+    border: 1px solid var(--border); font-size: 0.85rem; font-weight: 600;
+  }
+  .app-chip.ok { border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.1); }
+  .app-chip.no { opacity: 0.52; }
+  .badge-ok { color: var(--nt); font-weight: 900; }
+  .badge-no { color: var(--vt); font-weight: 900; }
+
+  /* Týdenní kalendářová mřížka (Po–Ne) */
+  .week-header { display: grid; grid-template-columns: 92px 1fr; align-items: end; margin-bottom: 6px; font-size: 0.74rem; color: var(--muted); }
+  .week-hours { display: flex; justify-content: space-between; padding: 0 2px; font-variant-numeric: tabular-nums; }
+  .week-grid-wrap { position: relative; display: flex; flex-direction: column; gap: 6px; }
+  .week-row { display: grid; grid-template-columns: 92px 1fr; align-items: center; border-radius: 10px; overflow: hidden; background: var(--btn-bg); border: 1px solid var(--border); }
+  .week-row.today { border-color: var(--accent); background: rgba(249, 115, 22, 0.12); }
+  .week-day { padding: 9px 10px; font-size: 0.82rem; font-weight: 800; color: var(--muted); background: rgba(0, 0, 0, 0.14); border-right: 1px solid var(--border); white-space: nowrap; }
+  .week-row.today .week-day { background: var(--accent); color: #fff; }
+  .week-track { position: relative; height: 34px; background: rgba(239, 68, 68, 0.16); }
+  .week-nt-seg {
+    position: absolute; top: 4px; bottom: 4px; border-radius: 5px;
+    background: linear-gradient(180deg, #10b981, #059669);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.68rem; font-weight: 800; color: #fff; overflow: hidden; white-space: nowrap; padding: 0 3px;
+  }
+  .week-now-line { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); box-shadow: 0 0 8px var(--accent); z-index: 10; pointer-events: none; }
+
+  .slots-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
+  .slot { padding: 13px 10px; border-radius: 13px; background: var(--btn-bg); border: 1px solid var(--border); text-align: center; }
+  .slot.active { border-color: var(--nt); background: rgba(16, 185, 129, 0.16); transform: translateY(-2px); }
+  .slot .t { font-weight: 800; font-size: 1.02rem; }
+  .slot .d { font-size: 0.79rem; color: var(--muted); margin-top: 4px; }
+
+  /* Počasí & TČ (Chotouchov, dům 21 °C) */
+  .hp-hero {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;
+    padding: 22px; border-radius: 20px;
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(16, 185, 129, 0.12));
+    border: 1px solid rgba(56, 189, 248, 0.3);
+  }
+  .hp-temp-big { font-size: 2.8rem; font-weight: 900; color: var(--blue); line-height: 1; }
+  .hp-city-sub { font-size: 0.92rem; color: var(--muted); margin-top: 6px; }
+  .loc-lock {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 99px; font-size: 0.82rem; font-weight: 800;
+    background: rgba(56, 189, 248, 0.16); color: var(--blue); border: 1px solid rgba(56, 189, 248, 0.35);
+  }
+  .home-lock {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 99px; font-size: 0.82rem; font-weight: 800;
+    background: rgba(16, 185, 129, 0.16); color: var(--nt); border: 1px solid rgba(16, 185, 129, 0.35);
+  }
+  .hp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .hp-metric { background: var(--btn-bg); border: 1px solid var(--border); border-radius: 15px; padding: 16px; }
+  .hp-metric .lbl { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+  .hp-metric .val { font-size: 1.65rem; font-weight: 900; margin-top: 6px; }
+  .hp-metric .sub { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+  .hp-bar-bg { height: 11px; background: var(--btn-bg); border-radius: 99px; overflow: hidden; margin-top: 14px; }
+  .hp-bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #10b981, #38bdf8, #f97316); transition: width 0.4s ease; }
+  .slider-row {
+    margin-top: 14px; display: flex; align-items: center; gap: 12px;
+    font-size: 0.84rem; color: var(--muted); background: var(--btn-bg);
+    padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border);
+  }
+  .slider-row input[type="range"]:disabled {
+    opacity: 0.85; cursor: not-allowed; accent-color: var(--blue);
+  }
+  .hp-note { margin-top: 14px; font-size: 0.92rem; background: rgba(56, 189, 248, 0.12); border-left: 4px solid var(--blue); padding: 14px 16px; border-radius: 12px; line-height: 1.5; }
+
+  /* Animované SVG schéma chladivového okruhu */
+  .schematic-wrap {
+    width: 100%; background: rgba(0, 0, 0, 0.22); border-radius: 16px;
+    border: 1px solid var(--border); padding: 12px; overflow: hidden;
+  }
+  [data-theme="light"] .schematic-wrap { background: #f8fafc; }
+  .schematic-svg { width: 100%; height: auto; display: block; }
+  @keyframes spinFan { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  @keyframes flowForward { to { stroke-dashoffset: -28; } }
+  .fan-blades { transform-origin: 100px 120px; animation: spinFan var(--fan-speed, 2s) linear infinite; }
+  .fan-blades.stopped { animation-play-state: paused; }
+  .pipe-flow { stroke-dasharray: 8 6; animation: flowForward var(--flow-speed, 1.2s) linear infinite; }
+  .pipe-flow.stopped { animation-play-state: paused; opacity: 0.3; }
+
+  /* 24h graf teploty a ceny */
+  .chart-wrap { width: 100%; position: relative; }
+  #chart24h { width: 100%; height: 240px; display: block; border-radius: 12px; background: rgba(0,0,0,0.16); }
+  [data-theme="light"] #chart24h { background: #f8fafc; }
+  .chart-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.78rem; color: var(--muted); margin-top: 10px; }
+  .leg-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
+
+  /* 7denní předpověď nákladů */
+  .forecast-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 9px; }
+  .f-day { background: var(--btn-bg); border: 1px solid var(--border); border-radius: 14px; padding: 12px 10px; text-align: center; }
+  .f-day.today { border-color: var(--blue); background: rgba(56, 189, 248, 0.12); }
+  .f-name { font-size: 0.82rem; font-weight: 800; color: var(--text); }
+  .f-date { font-size: 0.72rem; color: var(--muted); margin-bottom: 6px; }
+  .f-temps { font-size: 0.92rem; font-weight: 800; color: var(--blue); margin-bottom: 6px; }
+  .f-cost { font-size: 1.05rem; font-weight: 900; color: var(--nt); }
+  .f-kwh { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+
+  /* Srovnávač nákladů */
+  .compare-list { display: flex; flex-direction: column; gap: 12px; }
+  .cmp-item { display: flex; flex-direction: column; gap: 5px; }
+  .cmp-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.88rem; gap: 8px; }
+  .cmp-name { font-weight: 800; }
+  .cmp-vals { font-family: ui-monospace, monospace; font-weight: 800; }
+  .cmp-bar-bg { height: 12px; background: var(--btn-bg); border-radius: 99px; overflow: hidden; }
+  .cmp-bar-fill { height: 100%; border-radius: 99px; transition: width 0.4s ease; }
+
+  /* Kalkulačka */
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .preset-btn { background: var(--btn-bg); color: var(--text); border: 1px solid var(--border); padding: 8px 13px; border-radius: 10px; cursor: pointer; font-size: 0.86rem; font-weight: 600; }
+  .preset-btn:hover, .preset-btn.selected { border-color: var(--accent); background: rgba(249, 115, 22, 0.2); }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+  .field input { background: var(--input-bg); border: 1px solid var(--border); color: var(--text); padding: 11px 13px; border-radius: 10px; font-size: 1rem; font-weight: 700; }
+  .results-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 18px; }
+  .res-box { padding: 16px; border-radius: 15px; background: var(--btn-bg); border: 1px solid var(--border); }
+  .res-box.nt { border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.12); }
+  .res-box.vt { border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.12); }
+  .res-title { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+  .res-val { font-size: 1.65rem; font-weight: 900; margin-top: 6px; }
+  .res-sub { font-size: 0.82rem; color: var(--muted); margin-top: 3px; }
+  .advice-box { margin-top: 16px; padding: 14px 16px; border-radius: 12px; background: var(--btn-bg); border-left: 4px solid var(--accent); font-size: 0.94rem; line-height: 1.5; }
+
+  /* Nastavení */
+  .theme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .theme-card { padding: 16px 12px; border-radius: 14px; border: 2px solid var(--border); background: var(--btn-bg); cursor: pointer; text-align: center; font-weight: 700; color: var(--text); }
+  .theme-card.active { border-color: var(--accent); background: rgba(249, 115, 22, 0.16); }
+  .setting-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .setting-row:last-child { border-bottom: none; }
+  .melody-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-top: 10px; }
+  .melody-card { padding: 14px; border-radius: 14px; border: 2px solid var(--border); background: var(--btn-bg); cursor: pointer; text-align: left; color: var(--text); }
+  .melody-card.active { border-color: var(--nt); background: rgba(16, 185, 129, 0.14); }
+  .melody-card .m-name { font-weight: 800; font-size: 0.95rem; }
+  .melody-card .m-desc { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+
+  .btn { background: var(--btn-bg); color: var(--text); border: 1px solid var(--border); padding: 8px 13px; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 0.84rem; }
+  .btn.on { background: var(--nt); color: #052e16; border-color: transparent; }
+
+  /* Kiosk + DVD OLED spořič */
+  #kioskOverlay {
+    display: none; position: fixed; inset: 0; z-index: 9999;
+    background: var(--bg); color: var(--text);
+    flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px; text-align: center; overflow: hidden; user-select: none;
+  }
+  #kioskOverlay.open { display: flex; }
+  #kioskOverlay.dimmed { filter: brightness(0.45); }
+  .kiosk-content { display: flex; flex-direction: column; align-items: center; will-change: transform; }
+  .kiosk-clock { font-size: clamp(2.2rem, 6vw, 4.2rem); font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .kiosk-status { font-size: clamp(4.5rem, 16vw, 11rem); font-weight: 900; line-height: 1.05; margin: 14px 0; }
+  .kiosk-status.nt { color: var(--nt); }
+  .kiosk-status.vt { color: var(--vt); }
+  .kiosk-sub { font-size: clamp(1.2rem, 3vw, 2rem); color: var(--muted); }
+  .kiosk-cd { font-family: ui-monospace, monospace; font-size: clamp(2.6rem, 8vw, 5.5rem); font-weight: 900; margin-top: 6px; }
+  .kiosk-actions { position: fixed; top: 18px; right: 18px; z-index: 20; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+  #kioskOverlay.dvd-active { display: block; padding: 0; }
+  #kioskOverlay.dvd-active .kiosk-content {
+    position: absolute; left: 0; top: 0; padding: 18px 28px; border-radius: 22px;
+    border: 2px solid #10b981; background: rgba(0, 0, 0, 0.35);
+    width: max-content; max-width: 88vw; transition: border-color 0.25s ease;
+  }
+  [data-theme="light"] #kioskOverlay.dvd-active .kiosk-content { background: rgba(255, 255, 255, 0.85); }
+  #kioskOverlay.dvd-active .kiosk-clock { font-size: clamp(1.2rem, 2.5vw, 1.9rem); }
+  #kioskOverlay.dvd-active .kiosk-status { font-size: clamp(2.8rem, 7vw, 4.8rem); margin: 4px 0; }
+  #kioskOverlay.dvd-active .kiosk-sub { font-size: clamp(0.85rem, 1.5vw, 1.1rem); }
+  #kioskOverlay.dvd-active .kiosk-cd { font-size: clamp(1.6rem, 3.5vw, 2.5rem); margin-top: 4px; }
+
+  @media (max-width: 600px) {
+    .tab-btn { flex-direction: column; gap: 4px; padding: 8px 4px; font-size: 0.76rem; }
+    .week-header, .week-row { grid-template-columns: 74px 1fr; }
+    .week-nt-seg { font-size: 0.58rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- KIOSK OVERLAY S DVD OLED SPOŘIČEM -->
+<div id="kioskOverlay">
+  <div class="kiosk-actions">
+    <button class="btn on" id="oledShiftBtn" onclick="toggleOledShift()">DVD spořič: ZAP</button>
+    <button class="btn" id="kioskDimBtn" onclick="toggleKioskDim()">Ztlumit jas</button>
+    <button class="btn" onclick="exitKiosk()">Zavřít (Esc)</button>
+  </div>
+  <div class="kiosk-content" id="kioskContent">
+    <div class="kiosk-clock" id="kioskClock">--:--:--</div>
+    <div class="kiosk-status nt" id="kioskStatus">NT</div>
+    <div class="kiosk-sub" id="kioskSub">Vysoký tarif (VT) začne za:</div>
+    <div class="kiosk-cd" id="kioskCd">--:--:--</div>
+  </div>
+</div>
+
+<div class="container">
+  <header>
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.4"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      </div>
+      <div>
+        <div class="brand-title">HDO Tarif Monitor · Chotouchov</div>
+        <span class="code-badge">603D56H1610000000002|1</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <button class="btn" onclick="enterKiosk()">Kiosk (Celá obr.)</button>
+      <div class="clock" id="clock">--:--:--</div>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" id="tabBtn-overview" onclick="switchTab('overview')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      <span>Přehled</span>
+    </button>
+    <button class="tab-btn" id="tabBtn-heatpump" onclick="switchTab('heatpump')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+      <span>Počasí &amp; TČ</span>
+    </button>
+    <button class="tab-btn" id="tabBtn-calc" onclick="switchTab('calc')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="16" y2="16"/></svg>
+      <span>Kalkulačka</span>
+    </button>
+    <button class="tab-btn" id="tabBtn-settings" onclick="switchTab('settings')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Nastavení</span>
+    </button>
+  </nav>
+
+  <!-- ZÁLOŽKA 1: PŘEHLED + TÝDENNÍ MŘÍŽKA -->
+  <div class="tab-panel active" id="panel-overview">
+    <div class="status-card nt" id="statusCard">
+      <div class="live-pill"><span class="pulse-dot"></span> Právě se vyplatí · Stav elektroměru</div>
+      <div class="status-main" id="statusMain">NAČÍTÁM...</div>
+      <div class="semafor-sub" id="semaforSub">Kontroluji aktuální tarif...</div>
+      <div class="countdown-box">
+        <span id="nextLabel">Změna za:</span>
+        <span class="countdown-time" id="countdown">--:--:--</span>
+        <span id="nextAt"></span>
+      </div>
+      <div class="window-progress"><div class="window-progress-fill" id="windowProgress" style="width: 0%;"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Co se teď stihne v levném tarifu (NT)</span></div>
+      <div class="appliances-grid" id="appliancesGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Přehled celého týdne (zelená = NT 20 h, červená = VT 4 h)</span>
+        <span id="weekRangeLabel">Po–Ne</span>
+      </div>
+      <div class="week-header">
+        <div>Den</div>
+        <div class="week-hours"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+      </div>
+      <div class="week-grid-wrap" id="weekGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Časová okna nízkého tarifu (NT)</span></div>
+      <div class="slots-grid" id="slotsGrid"></div>
+    </div>
+  </div>
+
+  <!-- ZÁLOŽKA 2: POČASÍ & TEPELNÉ ČERPADLO (PEVNÁ POLOHA CHOTOUCHOV, DŮM 21 °C) -->
+  <div class="tab-panel" id="panel-heatpump">
+    <div class="hp-hero">
+      <div>
+        <div style="font-size:0.78rem; text-transform:uppercase; letter-spacing:1px; color:var(--muted); font-weight:700;">Reálná venkovní teplota</div>
+        <div class="hp-temp-big" id="wTemp">-- °C</div>
+        <div class="hp-city-sub" id="wDesc">Načítám aktuální počasí pro Chotouchov...</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span class="loc-lock">📍 Chotouchov</span>
+        <span class="home-lock">🏠 Dům: 21 °C</span>
+        <button class="btn" onclick="fetchWeatherChotouchov()">Aktualizovat</button>
+      </div>
+    </div>
+
+    <!-- ZÁKLADNÍ METRIKY + ZAMČENÝ TEPLOMĚR -->
+    <div class="card">
+      <div class="card-title">
+        <span>Odhad režimu tepelného čerpadla (sazba D56d · cíl 21 °C)</span>
+        <span id="hpTariffBadge" style="color: var(--nt);">Aktivní: NT</span>
+      </div>
+      <div class="hp-grid">
+        <div class="hp-metric"><div class="lbl">Vytížení kompresoru</div><div class="val" id="hpLoad">-- %</div><div class="sub" id="hpCop">Odhadovaný COP: --</div></div>
+        <div class="hp-metric"><div class="lbl">Odhad příkonu TČ</div><div class="val" id="hpPower">-- kW</div><div class="sub" id="hpDaily">Denní odhad: ~-- kWh</div></div>
+        <div class="hp-metric"><div class="lbl">Aktuální náklad TČ</div><div class="val" id="hpCostHour">-- Kč/h</div><div class="sub" id="hpCostTariff">Podle aktivního tarifu</div></div>
+      </div>
+      <div class="hp-bar-bg"><div class="hp-bar-fill" id="hpBarFill" style="width: 0%;"></div></div>
+      <div class="slider-row">
+        <span>🔒 Venkovní teplota (zamčeno podle počasí):</span>
+        <input type="range" id="tempSlider" min="-18" max="25" value="2" style="flex:1;" disabled>
+        <span id="sliderVal" style="font-family:monospace; font-weight:800; width:56px; text-align:right; color:var(--blue);">-- °C</span>
+      </div>
+      <div class="hp-note" id="hpAdvice">Vyhodnocuji podmínky pro tepelné čerpadlo...</div>
+    </div>
+
+    <!-- ANIMOVANÉ SCHÉMA CHLADIVOVÉHO OKRUHU (SVG) -->
+    <div class="card">
+      <div class="card-title">
+        <span>Animované schéma chladivového okruhu (vzduch–voda)</span>
+        <span id="schemState" style="color: var(--blue);">Kompresor běží</span>
+      </div>
+      <div class="schematic-wrap">
+        <svg class="schematic-svg" viewBox="0 0 760 240" xmlns="http://www.w3.org/2000/svg">
+          <path d="M 170 72 L 340 72" stroke="#38bdf8" stroke-width="6" fill="none" opacity="0.25"/>
+          <path id="flowTopL" class="pipe-flow" d="M 170 72 L 340 72" stroke="#38bdf8" stroke-width="4" fill="none"/>
+          <path d="M 420 72 L 580 72" stroke="#ef4444" stroke-width="6" fill="none" opacity="0.25"/>
+          <path id="flowTopR" class="pipe-flow" d="M 420 72 L 580 72" stroke="#ef4444" stroke-width="4" fill="none"/>
+          <path d="M 580 168 L 420 168" stroke="#f97316" stroke-width="6" fill="none" opacity="0.25"/>
+          <path id="flowBotR" class="pipe-flow" d="M 580 168 L 420 168" stroke="#f97316" stroke-width="4" fill="none"/>
+          <path d="M 340 168 L 170 168" stroke="#38bdf8" stroke-width="6" fill="none" opacity="0.25"/>
+          <path id="flowBotL" class="pipe-flow" d="M 340 168 L 170 168" stroke="#38bdf8" stroke-width="4" fill="none"/>
+
+          <!-- Venkovní jednotka -->
+          <rect x="28" y="42" width="144" height="156" rx="16" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="2"/>
+          <circle cx="100" cy="120" r="46" fill="rgba(0,0,0,0.28)" stroke="#38bdf8" stroke-width="2"/>
+          <g id="hpFan" class="fan-blades">
+            <path d="M100 120 C88 98, 92 80, 100 78 C108 80, 112 98, 100 120 Z" fill="#38bdf8"/>
+            <path d="M100 120 C122 108, 140 112, 142 120 C140 128, 122 132, 100 120 Z" fill="#38bdf8"/>
+            <path d="M100 120 C112 142, 108 160, 100 162 C92 160, 88 142, 100 120 Z" fill="#38bdf8"/>
+            <path d="M100 120 C78 132, 60 128, 58 120 C60 112, 78 108, 100 120 Z" fill="#38bdf8"/>
+            <circle cx="100" cy="120" r="9" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"/>
+          </g>
+          <text x="100" y="30" text-anchor="middle" fill="#38bdf8" font-size="13" font-weight="800">VENKOVNÍ JEDNOTKA</text>
+          <text id="svgOutdoorTemp" x="100" y="218" text-anchor="middle" fill="#94a3b8" font-size="12" font-weight="700">Vzduch: -- °C</text>
+
+          <!-- Kompresor -->
+          <circle cx="380" cy="72" r="38" fill="rgba(239,68,68,0.15)" stroke="#ef4444" stroke-width="2.5"/>
+          <text x="380" y="68" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="800">KOMPRESOR</text>
+          <text id="svgCompPct" x="380" y="85" text-anchor="middle" fill="#ef4444" font-size="14" font-weight="900">-- %</text>
+
+          <!-- Expanzní ventil -->
+          <polygon points="342,150 380,168 342,186" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="2"/>
+          <polygon points="418,150 380,168 418,186" fill="rgba(249,115,22,0.22)" stroke="#f97316" stroke-width="2"/>
+          <text x="380" y="206" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700">Expanzní ventil</text>
+
+          <!-- Vnitřní výměník + Dům 21 °C -->
+          <rect x="580" y="42" width="152" height="156" rx="16" fill="rgba(239,68,68,0.12)" stroke="#ef4444" stroke-width="2"/>
+          <path d="M604 75 L636 75 L604 100 L636 100 L604 125 L636 125 L604 150 L636 150" stroke="#ef4444" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M662 102 L692 78 L722 102 L722 146 L662 146 Z" fill="rgba(16,185,129,0.2)" stroke="#10b981" stroke-width="2"/>
+          <text x="692" y="128" text-anchor="middle" fill="#10b981" font-size="14" font-weight="900">21 °C</text>
+          <text x="656" y="30" text-anchor="middle" fill="#ef4444" font-size="13" font-weight="800">VÝMĚNÍK → DŮM</text>
+          <text id="svgWaterTemp" x="656" y="182" text-anchor="middle" fill="#10b981" font-size="12" font-weight="800">Topná voda: -- °C</text>
+          <text id="svgHeatOut" x="656" y="218" text-anchor="middle" fill="#94a3b8" font-size="12" font-weight="700">Tepelný výkon: -- kW</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 24HODINOVÝ GRAF TEPLOTY A CENY TOPENÍ -->
+    <div class="card">
+      <div class="card-title">
+        <span>24hodinový graf teploty a ceny topení (Chotouchov · dům 21 °C)</span>
+        <span id="chart24Summary" style="color: var(--nt);">Celkem 24 h: -- Kč</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="chart24h"></canvas>
+      </div>
+      <div class="chart-legend">
+        <span><span class="leg-dot" style="background:#10b981;"></span>Cena v NT (Kč/h)</span>
+        <span><span class="leg-dot" style="background:#ef4444;"></span>Cena s oknem VT (Kč/h)</span>
+        <span><span class="leg-dot" style="background:#38bdf8;"></span>Venkovní teplota (°C)</span>
+      </div>
+    </div>
+
+    <!-- 7DENNÍ PŘEDPOVĚĎ NÁKLADŮ NA VYTÁPĚNÍ -->
+    <div class="card">
+      <div class="card-title">
+        <span>7denní předpověď nákladů na vytápění (Chotouchov · dům 21 °C)</span>
+        <span id="weekCostSummary" style="color: var(--nt);">Týden celkem: -- Kč</span>
+      </div>
+      <div class="forecast-grid" id="forecast7Grid"></div>
+    </div>
+
+    <!-- SROVNÁVAČ NÁKLADŮ -->
+    <div class="card">
+      <div class="card-title">
+        <span>Srovnávač denních nákladů na vytopení domu na 21 °C</span>
+        <span id="cmpHeatNeed" style="color: var(--muted);">Potřeba tepla: -- kWh/den</span>
+      </div>
+      <div class="compare-list" id="compareList"></div>
+      <div style="font-size:0.78rem; color:var(--muted); margin-top:12px;">
+        Výpočet vychází z tvých cen elektřiny v Kalkulačce (NT/VT pro 20 h NT + 4 h VT), plynu 2,80 Kč/kWh (účinnost 95 %) a dřeva 1,65 Kč/kWh (účinnost 80 %).
+      </div>
+    </div>
+  </div>
+
+  <!-- ZÁLOŽKA 3: KALKULAČKA -->
+  <div class="tab-panel" id="panel-calc">
+    <div class="card">
+      <div class="card-title"><span>Rychlý výběr spotřebiče</span></div>
+      <div class="presets">
+        <button class="preset-btn selected" onclick="selectPreset(this, 2000, 120)">Pračka (2 000 W / 2 h)</button>
+        <button class="preset-btn" onclick="selectPreset(this, 1800, 150)">Myčka (1 800 W / 2,5 h)</button>
+        <button class="preset-btn" onclick="selectPreset(this, 900, 110)">Sušička (900 W / 1 h 50 m)</button>
+        <button class="preset-btn" onclick="selectPreset(this, 2500, 60)">Trouba (2 500 W / 1 h)</button>
+        <button class="preset-btn" onclick="selectPreset(this, 2200, 180)">Bojler (2 200 W / 3 h)</button>
+        <button class="preset-btn" onclick="selectPreset(this, 500, 180)">Herní PC (500 W / 3 h)</button>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label for="inpWatt">Příkon (W)</label><input type="number" id="inpWatt" value="2000" min="1" step="10" oninput="recalc()"></div>
+        <div class="field"><label for="inpMin">Doba běhu (min)</label><input type="number" id="inpMin" value="120" min="1" step="5" oninput="recalc()"></div>
+        <div class="field"><label for="inpPriceNT">Cena NT (Kč/kWh)</label><input type="number" id="inpPriceNT" value="4.20" min="0" step="0.1" oninput="savePrices(); recalc()"></div>
+        <div class="field"><label for="inpPriceVT">Cena VT (Kč/kWh)</label><input type="number" id="inpPriceVT" value="6.80" min="0" step="0.1" oninput="savePrices(); recalc()"></div>
+      </div>
+      <div class="results-grid">
+        <div class="res-box nt"><div class="res-title">Cena v NT</div><div class="res-val" id="resCostNT">0,00 Kč</div><div class="res-sub" id="resKwh">0,00 kWh</div></div>
+        <div class="res-box vt"><div class="res-title">Cena ve VT</div><div class="res-val" id="resCostVT">0,00 Kč</div><div class="res-sub">Bez slevy HDO</div></div>
+        <div class="res-box"><div class="res-title">Úspora v NT</div><div class="res-val" style="color: var(--nt);" id="resSave">0,00 Kč</div><div class="res-sub" id="resPct">Ušetříš 0 %</div></div>
+      </div>
+      <div class="advice-box" id="adviceBox">Načítám doporučení...</div>
+    </div>
+  </div>
+
+  <!-- ZÁLOŽKA 4: NASTAVENÍ -->
+  <div class="tab-panel" id="panel-settings">
+    <div class="card">
+      <div class="card-title"><span>Vzhled a barevný motiv</span></div>
+      <div class="theme-grid">
+        <button class="theme-card active" id="theme-dark" onclick="setTheme('dark')">Tmavý</button>
+        <button class="theme-card" id="theme-light" onclick="setTheme('light')">Světlý</button>
+        <button class="theme-card" id="theme-oled" onclick="setTheme('oled')">OLED černý</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Zvukové profily a melodie při změně tarifu</span>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" id="soundBtn" onclick="toggleSound()">Zvuk: VYP</button>
+          <button class="btn" onclick="playMelody('NT')">Test NT</button>
+          <button class="btn" onclick="playMelody('VT')">Test VT</button>
+        </div>
+      </div>
+      <div class="melody-grid">
+        <button class="melody-card active" id="mel-klasik" onclick="setMelody('klasik')"><div class="m-name">Klasická fanfára</div><div class="m-desc">Vzestupný dur akord pro NT, sestupný pro VT</div></button>
+        <button class="melody-card" id="mel-nadrazi" onclick="setMelody('nadrazi')"><div class="m-name">Nádražní znělka</div><div class="m-desc">Čtyřtónový gong jako staniční rozhlas</div></button>
+        <button class="melody-card" id="mel-retro" onclick="setMelody('retro')"><div class="m-name">8-bit Retro</div><div class="m-desc">Herní chiptune melodie (power-up / warning)</div></button>
+        <button class="melody-card" id="mel-gong" onclick="setMelody('gong')"><div class="m-name">Jemný gong</div><div class="m-desc">Nenápadný čistý tón vhodný do obýváku</div></button>
+      </div>
+      <div class="setting-row" style="margin-top: 12px;">
+        <div><strong>Tichý noční režim (22:00 – 07:00)</strong><div style="font-size:0.82rem; color:var(--muted);">V noci nepřehrávat melodie při přepnutí tarifu</div></div>
+        <button class="btn on" id="nightMuteBtn" onclick="toggleNightMute()">ZAP</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Režim pro tablet na stůl (Kiosk)</span></div>
+      <div class="setting-row">
+        <div><strong>Celoobrazovkový Kiosk s DVD OLED spořičem</strong><div style="font-size:0.82rem; color:var(--muted);">Plynulý pohyb a odrážení od okrajů jako DVD logo proti vypalování OLED</div></div>
+        <button class="btn" onclick="enterKiosk()">Spustit Kiosk</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// PEVNÁ POLOHA: Chotouchov, PEVNÁ VNITŘNÍ TEPLOTA DOMU: 21 °C
+const CHOTOUCHOV_LAT = 49.9756;
+const CHOTOUCHOV_LON = 15.1069;
+const INDOOR_TARGET_C = 21;
+
+const WINDOWS = [
+  { start: 0,    end: 435,  label: "00:00–07:15", dur: "7 h 15 min" },
+  { start: 495,  end: 755,  label: "08:15–12:35", dur: "4 h 20 min" },
+  { start: 815,  end: 1155, label: "13:35–19:15", dur: "5 h 40 min" },
+  { start: 1215, end: 1355, label: "20:15–22:35", dur: "2 h 20 min" },
+  { start: 1415, end: 1440, label: "23:35–24:00", dur: "25 min" }
+];
+
+const QUICK_APPS = [
+  { name: "Konvice (5 m)",   min: 5   },
+  { name: "Trouba (60 m)",   min: 60  },
+  { name: "Sušička (110 m)", min: 110 },
+  { name: "Pračka (120 m)",  min: 120 },
+  { name: "Myčka (150 m)",   min: 150 },
+  { name: "Bojler (180 m)",  min: 180 }
+];
+
+const DVD_COLORS = ["#10b981", "#38bdf8", "#a855f7", "#f97316", "#eab308", "#ec4899"];
+let soundEnabled = false, nightMute = true, melodyProfile = "klasik", lastState = null, currentTempC = 2.0;
+let oledShiftEnabled = true, dvdRaf = null;
+let dvdState = { x: 40, y: 60, vx: 110, vy: 90, lastTime: 0, colorIdx: 0 };
+let hourlyForecast = [];
+let dailyForecast = [];
+
+function setTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  document.querySelectorAll(".theme-card").forEach(c => c.classList.remove("active"));
+  const el = document.getElementById("theme-" + theme);
+  if (el) el.classList.add("active");
+  try { localStorage.setItem("hdo_theme", theme); } catch (e) {}
+  draw24hChart();
+}
+
+// DVD létající OLED spořič
+function startDvdLoop() {
+  const ov = document.getElementById("kioskOverlay"), el = document.getElementById("kioskContent");
+  ov.classList.add("dvd-active");
+  const maxX = Math.max(0, window.innerWidth - el.offsetWidth);
+  const maxY = Math.max(0, window.innerHeight - el.offsetHeight);
+  dvdState.x = Math.min(maxX, Math.max(10, Math.round(maxX * 0.25)));
+  dvdState.y = Math.min(maxY, Math.max(10, Math.round(maxY * 0.25)));
+  dvdState.lastTime = 0;
+  if (dvdRaf) cancelAnimationFrame(dvdRaf);
+  dvdRaf = requestAnimationFrame(dvdStep);
+}
+function stopDvdLoop() {
+  if (dvdRaf) { cancelAnimationFrame(dvdRaf); dvdRaf = null; }
+  const ov = document.getElementById("kioskOverlay"), el = document.getElementById("kioskContent");
+  ov.classList.remove("dvd-active");
+  el.style.transform = ""; el.style.borderColor = "";
+}
+function dvdStep(ts) {
+  const ov = document.getElementById("kioskOverlay");
+  if (!oledShiftEnabled || !ov.classList.contains("open")) { dvdRaf = null; return; }
+  if (!dvdState.lastTime) dvdState.lastTime = ts;
+  const dt = Math.min(0.05, (ts - dvdState.lastTime) / 1000);
+  dvdState.lastTime = ts;
+  const el = document.getElementById("kioskContent");
+  const maxX = Math.max(0, window.innerWidth - el.offsetWidth);
+  const maxY = Math.max(0, window.innerHeight - el.offsetHeight);
+  dvdState.x += dvdState.vx * dt; dvdState.y += dvdState.vy * dt;
+  let hit = false;
+  if (dvdState.x <= 0) { dvdState.x = 0; dvdState.vx = Math.abs(dvdState.vx); hit = true; }
+  else if (dvdState.x >= maxX) { dvdState.x = maxX; dvdState.vx = -Math.abs(dvdState.vx); hit = true; }
+  if (dvdState.y <= 0) { dvdState.y = 0; dvdState.vy = Math.abs(dvdState.vy); hit = true; }
+  else if (dvdState.y >= maxY) { dvdState.y = maxY; dvdState.vy = -Math.abs(dvdState.vy); hit = true; }
+  if (hit) { dvdState.colorIdx = (dvdState.colorIdx + 1) % DVD_COLORS.length; el.style.borderColor = DVD_COLORS[dvdState.colorIdx]; }
+  el.style.transform = `translate3d(${dvdState.x}px, ${dvdState.y}px, 0)`;
+  dvdRaf = requestAnimationFrame(dvdStep);
+}
+function toggleOledShift() {
+  oledShiftEnabled = !oledShiftEnabled;
+  const btn = document.getElementById("oledShiftBtn");
+  btn.textContent = "DVD spořič: " + (oledShiftEnabled ? "ZAP" : "VYP");
+  btn.classList.toggle("on", oledShiftEnabled);
+  if (oledShiftEnabled) startDvdLoop(); else stopDvdLoop();
+}
+function enterKiosk() {
+  document.getElementById("kioskOverlay").classList.add("open");
+  if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+  if (oledShiftEnabled) startDvdLoop();
+}
+function exitKiosk() {
+  document.getElementById("kioskOverlay").classList.remove("open");
+  stopDvdLoop();
+  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+}
+function toggleKioskDim() {
+  const ov = document.getElementById("kioskOverlay");
+  ov.classList.toggle("dimmed");
+  document.getElementById("kioskDimBtn").textContent = ov.classList.contains("dimmed") ? "Plný jas" : "Ztlumit jas";
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") exitKiosk(); });
+
+function switchTab(name) {
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+  document.getElementById("tabBtn-" + name).classList.add("active");
+  document.getElementById("panel-" + name).classList.add("active");
+  if (name === "calc") recalc();
+  if (name === "heatpump") {
+    updateHeatPumpWidget(currentTempC);
+    setTimeout(draw24hChart, 40);
+  }
+}
+
+function setMelody(profile) {
+  melodyProfile = profile;
+  document.querySelectorAll(".melody-card").forEach(c => c.classList.remove("active"));
+  const el = document.getElementById("mel-" + profile);
+  if (el) el.classList.add("active");
+  try { localStorage.setItem("hdo_melody", profile); } catch (e) {}
+  playMelody("NT");
+}
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  const btn = document.getElementById("soundBtn");
+  btn.textContent = "Zvuk: " + (soundEnabled ? "ZAP" : "VYP");
+  btn.classList.toggle("on", soundEnabled);
+  if (soundEnabled) playMelody(lastState ? "NT" : "VT");
+}
+function toggleNightMute() {
+  nightMute = !nightMute;
+  const btn = document.getElementById("nightMuteBtn");
+  btn.textContent = nightMute ? "ZAP" : "VYP";
+  btn.classList.toggle("on", nightMute);
+  try { localStorage.setItem("hdo_nightmute", nightMute ? "1" : "0"); } catch (e) {}
+}
+function playMelody(type) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    const profiles = {
+      klasik: {
+        NT: [{ f: 523.25, t: 0, d: 0.16, w: "triangle" }, { f: 659.25, t: 0.13, d: 0.16, w: "triangle" }, { f: 783.99, t: 0.26, d: 0.18, w: "triangle" }, { f: 1046.5, t: 0.4, d: 0.42, w: "sine" }],
+        VT: [{ f: 392, t: 0, d: 0.22, w: "sawtooth" }, { f: 311.13, t: 0.2, d: 0.22, w: "sawtooth" }, { f: 261.63, t: 0.4, d: 0.45, w: "triangle" }]
+      },
+      nadrazi: {
+        NT: [{ f: 440, t: 0, d: 0.3, w: "sine" }, { f: 554.37, t: 0.28, d: 0.3, w: "sine" }, { f: 659.25, t: 0.56, d: 0.3, w: "sine" }, { f: 880, t: 0.84, d: 0.55, w: "sine" }],
+        VT: [{ f: 659.25, t: 0, d: 0.32, w: "sine" }, { f: 554.37, t: 0.3, d: 0.32, w: "sine" }, { f: 440, t: 0.6, d: 0.55, w: "sine" }]
+      },
+      retro: {
+        NT: [{ f: 523.25, t: 0, d: 0.08, w: "square" }, { f: 659.25, t: 0.08, d: 0.08, w: "square" }, { f: 783.99, t: 0.16, d: 0.08, w: "square" }, { f: 1046.5, t: 0.24, d: 0.22, w: "square" }],
+        VT: [{ f: 440, t: 0, d: 0.12, w: "square" }, { f: 349.23, t: 0.13, d: 0.12, w: "square" }, { f: 220, t: 0.26, d: 0.3, w: "square" }]
+      },
+      gong: {
+        NT: [{ f: 528, t: 0, d: 0.9, w: "sine" }, { f: 792, t: 0.05, d: 0.7, w: "sine" }],
+        VT: [{ f: 293.66, t: 0, d: 0.85, w: "sine" }, { f: 220, t: 0.25, d: 0.85, w: "sine" }]
+      }
+    };
+    (profiles[melodyProfile] || profiles.klasik)[type].forEach(n => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = n.w; osc.frequency.setValueAtTime(n.f, ctx.currentTime + n.t);
+      gain.gain.setValueAtTime(0.001, ctx.currentTime + n.t);
+      gain.gain.linearRampToValueAtTime(0.14, ctx.currentTime + n.t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + n.t + n.d);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + n.t); osc.stop(ctx.currentTime + n.t + n.d + 0.02);
+    });
+  } catch (e) {}
+}
+
+function updateFavicon(colorHex) {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='30' fill='${colorHex}'/><path d='M35 12L20 35h12l-4 17 16-23H32z' fill='#fff'/></svg>`;
+  document.getElementById("favicon").href = "data:image/svg+xml," + encodeURIComponent(svg);
+}
+
+function pad(n) { return String(n).padStart(2, "0"); }
+function formatMin(m) {
+  const norm = ((m % 1440) + 1440) % 1440;
+  return m === 1440 ? "24:00" : pad(Math.floor(norm / 60)) + ":" + pad(norm % 60);
+}
+
+// Model tepelného čerpadla pro dům vytopený na 21 °C
+function calcHpParams(tempC) {
+  const deltaT = Math.max(0, INDOOR_TARGET_C - tempC);
+  // Topení se spouští, když venkovní teplota klesne pod 16 °C (deltaT > 5 °C)
+  const loadPct = tempC < 16 ? Math.min(100, Math.max(8, Math.round(((deltaT - 5) / 31) * 100))) : 0;
+  const cop = Math.max(1.8, Math.min(4.8, 3.2 + tempC * 0.09));
+  const powerKw = loadPct === 0 ? 0.03 : +(0.45 + (loadPct / 100) * 2.35).toFixed(2);
+  const heatKw = loadPct === 0 ? 0 : +(powerKw * cop).toFixed(2);
+  const waterTemp = loadPct === 0 ? INDOOR_TARGET_C : Math.round(Math.min(50, Math.max(28, 26 + deltaT * 0.65)));
+  return { loadPct, cop, powerKw, heatKw, waterTemp, deltaT };
+}
+
+function getVtShareForHour(hour) {
+  let vtMins = 0;
+  for (let m = 0; m < 60; m++) {
+    const curMin = hour * 60 + m;
+    const inNT = WINDOWS.some(w => curMin >= w.start && curMin < w.end);
+    if (!inNT) vtMins++;
+  }
+  return vtMins / 60;
+}
+
+function buildStaticUI() {
+  const weekGrid = document.getElementById("weekGrid");
+  const dayNames = ["po", "út", "st", "čt", "pá", "so", "ne"];
+  const now = new Date();
+  const jsDay = now.getDay();
+  const mondayOffset = jsDay === 0 ? -6 : 1 - jsDay;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + mondayOffset);
+  const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+
+  document.getElementById("weekRangeLabel").textContent =
+    `${monday.getDate()}.${monday.getMonth() + 1}. – ${sunday.getDate()}.${sunday.getMonth() + 1}.`;
+
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+    const isToday = d.toDateString() === now.toDateString();
+    const row = document.createElement("div");
+    row.className = "week-row" + (isToday ? " today" : "");
+    const dayCol = document.createElement("div");
+    dayCol.className = "week-day";
+    dayCol.textContent = `${dayNames[i]} ${d.getDate()}.${d.getMonth() + 1}.`;
+    const track = document.createElement("div");
+    track.className = "week-track";
+    WINDOWS.forEach((w) => {
+      const seg = document.createElement("div");
+      seg.className = "week-nt-seg";
+      seg.style.left = (w.start / 1440 * 100) + "%";
+      seg.style.width = ((w.end - w.start) / 1440 * 100) + "%";
+      seg.title = `Nízký tarif (NT): ${w.label} (${w.dur})`;
+      if ((w.end - w.start) >= 120) seg.textContent = w.label;
+      track.appendChild(seg);
+    });
+    if (isToday) {
+      const nowLine = document.createElement("div");
+      nowLine.className = "week-now-line"; nowLine.id = "weekNowLine";
+      track.appendChild(nowLine);
+    }
+    row.appendChild(dayCol); row.appendChild(track); weekGrid.appendChild(row);
+  }
+
+  const grid = document.getElementById("slotsGrid");
+  WINDOWS.forEach((w, idx) => {
+    const slot = document.createElement("div");
+    slot.className = "slot"; slot.id = "slot-" + idx;
+    slot.innerHTML = `<div class="t">${w.label}</div><div class="d">${w.dur}</div>`;
+    grid.appendChild(slot);
+  });
+}
+
+function updateHeatPumpWidget(tempC, descText) {
+  currentTempC = tempC;
+  const pNT = parseFloat(document.getElementById("inpPriceNT").value) || 4.20;
+  const pVT = parseFloat(document.getElementById("inpPriceVT").value) || 6.80;
+  const isNT = lastState !== false;
+
+  const hp = calcHpParams(tempC);
+  const dailyKwh = +(hp.powerKw * 24).toFixed(1);
+  const costHour = +(hp.powerKw * (isNT ? pNT : pVT)).toFixed(2);
+
+  document.getElementById("wTemp").textContent = `${tempC > 0 ? "+" : ""}${tempC.toFixed(1)} °C`;
+  if (descText) document.getElementById("wDesc").textContent = descText;
+  document.getElementById("tempSlider").value = Math.min(25, Math.max(-18, Math.round(tempC)));
+  document.getElementById("sliderVal").textContent = `${tempC > 0 ? "+" : ""}${tempC.toFixed(1)} °C`;
+
+  document.getElementById("hpLoad").textContent = `${hp.loadPct} %`;
+  document.getElementById("hpCop").textContent = hp.loadPct === 0 ? "Pohotovostní režim" : `Odhadovaný COP: ${hp.cop.toFixed(1)}`;
+  document.getElementById("hpPower").textContent = `${hp.powerKw.toFixed(2).replace(".", ",")} kW`;
+  document.getElementById("hpDaily").textContent = `Denní odhad: ~${dailyKwh.toString().replace(".", ",")} kWh`;
+  document.getElementById("hpCostHour").textContent = `${costHour.toFixed(2).replace(".", ",")} Kč/h`;
+  document.getElementById("hpCostTariff").textContent = isNT ? `Nízký tarif (${pNT.toFixed(2)} Kč/kWh)` : `Vysoký tarif (${pVT.toFixed(2)} Kč/kWh)`;
+  document.getElementById("hpBarFill").style.width = `${hp.loadPct}%`;
+
+  const badge = document.getElementById("hpTariffBadge");
+  badge.textContent = isNT ? "Aktivní: Nízký tarif (NT)" : "Aktivní: Vysoký tarif (VT)";
+  badge.style.color = isNT ? "var(--nt)" : "var(--vt)";
+
+  const advice = document.getElementById("hpAdvice");
+  if (tempC >= 16) advice.innerHTML = `<strong>Letní / útlumový režim:</strong> Venku je ${tempC.toFixed(1)} °C, dům drží ${INDOOR_TARGET_C} °C bez topení.`;
+  else if (tempC >= -3 && tempC <= 4) advice.innerHTML = `<strong>Namrzání výparníku (${tempC.toFixed(1)} °C, ΔT ${hp.deltaT.toFixed(1)} °C):</strong> Pro udržení ${INDOOR_TARGET_C} °C v domě čerpadlo častěji spouští krátké cykly odmrazování (defrost).`;
+  else if (tempC < -3) advice.innerHTML = `<strong>Mrazivý provoz (${tempC.toFixed(1)} °C, ΔT ${hp.deltaT.toFixed(1)} °C):</strong> Vyšší vytížení kompresoru (${hp.loadPct} %) pro udržení ${INDOOR_TARGET_C} °C v domě.`;
+  else advice.innerHTML = `<strong>Optimální topný režim (${tempC.toFixed(1)} °C → dům ${INDOOR_TARGET_C} °C):</strong> Vysoká účinnost (COP ~${hp.cop.toFixed(1)}), modulace na ${hp.loadPct} %.`;
+
+  // Animované SVG schéma
+  const fan = document.getElementById("hpFan");
+  const pipes = ["flowTopL", "flowTopR", "flowBotR", "flowBotL"].map(id => document.getElementById(id));
+  document.getElementById("svgOutdoorTemp").textContent = `Vzduch: ${tempC > 0 ? "+" : ""}${tempC.toFixed(1)} °C`;
+  document.getElementById("svgCompPct").textContent = `${hp.loadPct} %`;
+  document.getElementById("svgWaterTemp").textContent = `Topná voda: ${hp.waterTemp} °C`;
+  document.getElementById("svgHeatOut").textContent = `Tepelný výkon: ${hp.heatKw.toFixed(1).replace(".", ",")} kW`;
+  document.getElementById("schemState").textContent = hp.loadPct === 0 ? "Pohotovost (stojí)" : `Kompresor ${hp.loadPct} % • COP ${hp.cop.toFixed(1)}`;
+
+  if (hp.loadPct === 0) {
+    fan.classList.add("stopped");
+    pipes.forEach(p => p.classList.add("stopped"));
+  } else {
+    fan.classList.remove("stopped");
+    pipes.forEach(p => p.classList.remove("stopped"));
+    const fanSec = Math.max(0.45, 2.8 - (hp.loadPct / 100) * 2.2);
+    const flowSec = Math.max(0.4, 2.0 - (hp.loadPct / 100) * 1.45);
+    fan.style.setProperty("--fan-speed", fanSec.toFixed(2) + "s");
+    pipes.forEach(p => p.style.setProperty("--flow-speed", flowSec.toFixed(2) + "s"));
+  }
+
+  renderComparator(hp, pNT, pVT);
+}
+
+function renderComparator(hp, pNT, pVT) {
+  const avgElec = (20 * pNT + 4 * pVT) / 24;
+  const dailyHeatKwh = Math.max(4, +(hp.heatKw * 24).toFixed(1));
+  document.getElementById("cmpHeatNeed").textContent = `Potřeba tepla: ~${dailyHeatKwh.toString().replace(".", ",")} kWh/den`;
+
+  const costTC    = (dailyHeatKwh / hp.cop) * avgElec;
+  const costElek  = dailyHeatKwh * avgElec;
+  const costPlyn  = (dailyHeatKwh / 0.95) * 2.80;
+  const costDrevo = (dailyHeatKwh / 0.80) * 1.65;
+
+  const items = [
+    { name: `Tepelné čerpadlo (COP ${hp.cop.toFixed(1)})`, day: costTC, color: "#10b981" },
+    { name: "Kotel na dřevo (účinnost 80 %)", day: costDrevo, color: "#f59e0b" },
+    { name: "Plynový kotel (účinnost 95 %)", day: costPlyn, color: "#38bdf8" },
+    { name: "Elektrokotel / přímotop (COP 1,0)", day: costElek, color: "#ef4444" }
+  ];
+  const maxCost = Math.max(...items.map(i => i.day), 1);
+
+  document.getElementById("compareList").innerHTML = items.map(it => {
+    const pct = Math.max(4, Math.round((it.day / maxCost) * 100));
+    const perH = (it.day / 24).toFixed(1).replace(".", ",");
+    return `<div class="cmp-item">
+      <div class="cmp-head">
+        <span class="cmp-name">${it.name}</span>
+        <span class="cmp-vals" style="color:${it.color}">${Math.round(it.day)} Kč/den <span style="color:var(--muted);font-weight:600;font-size:0.78rem;">(${perH} Kč/h)</span></span>
+      </div>
+      <div class="cmp-bar-bg"><div class="cmp-bar-fill" style="width:${pct}%;background:${it.color};"></div></div>
+    </div>`;
+  }).join("");
+}
+
+function draw24hChart() {
+  const canvas = document.getElementById("chart24h");
+  if (!canvas || !hourlyForecast.length) return;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width === 0) return;
+
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(240 * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+
+  const W = rect.width, H = 240;
+  const padL = 36, padR = 36, padT = 22, padB = 28;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+
+  const pNT = parseFloat(document.getElementById("inpPriceNT").value) || 4.20;
+  const pVT = parseFloat(document.getElementById("inpPriceVT").value) || 6.80;
+  const isLight = document.documentElement.getAttribute("data-theme") === "light";
+  const textColor = isLight ? "#475569" : "#94a3b8";
+  const gridColor = isLight ? "rgba(15,23,42,0.08)" : "rgba(255,255,255,0.08)";
+
+  let totalCost24 = 0, totalKwh24 = 0;
+  const pts = hourlyForecast.map(item => {
+    const hp = calcHpParams(item.temp);
+    const vtShare = getVtShareForHour(item.hour);
+    const price = pNT * (1 - vtShare) + pVT * vtShare;
+    const cost = hp.powerKw * price;
+    totalCost24 += cost;
+    totalKwh24 += hp.powerKw;
+    return { hour: item.hour, temp: item.temp, cost, hasVt: vtShare > 0 };
+  });
+
+  document.getElementById("chart24Summary").textContent =
+    `Celkem 24 h: ${Math.round(totalCost24)} Kč (~${totalKwh24.toFixed(1).replace(".", ",")} kWh)`;
+
+  const maxCost = Math.max(...pts.map(p => p.cost), 5) * 1.18;
+  const minT = Math.min(...pts.map(p => p.temp)) - 2;
+  const maxT = Math.max(...pts.map(p => p.temp)) + 2;
+  const spanT = Math.max(1, maxT - minT);
+
+  ctx.clearRect(0, 0, W, H);
+
+  ctx.strokeStyle = gridColor; ctx.lineWidth = 1;
+  ctx.font = "11px sans-serif"; ctx.fillStyle = textColor;
+  for (let i = 0; i <= 3; i++) {
+    const y = padT + (plotH * i) / 3;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillText(Math.round(maxCost * (1 - i / 3)) + " Kč", 2, y + 4);
+    ctx.fillText((maxT - (spanT * i) / 3).toFixed(0) + "°", W - padR + 6, y + 4);
+  }
+
+  const barStep = plotW / pts.length;
+  const barW = Math.max(4, barStep * 0.62);
+  pts.forEach((p, idx) => {
+    const x = padL + idx * barStep + (barStep - barW) / 2;
+    const bh = (p.cost / maxCost) * plotH;
+    ctx.fillStyle = p.hasVt ? "rgba(239, 68, 68, 0.72)" : "rgba(16, 185, 129, 0.68)";
+    ctx.fillRect(x, padT + plotH - bh, barW, bh);
+    if (idx % 3 === 0) {
+      ctx.fillStyle = textColor;
+      ctx.fillText(pad(p.hour) + "h", padL + idx * barStep, H - 8);
+    }
+  });
+
+  ctx.beginPath();
+  ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.6;
+  pts.forEach((p, idx) => {
+    const x = padL + idx * barStep + barStep / 2;
+    const y = padT + plotH - ((p.temp - minT) / spanT) * plotH;
+    if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  ctx.fillStyle = "#38bdf8";
+  pts.forEach((p, idx) => {
+    if (idx % 2 === 0) {
+      const x = padL + idx * barStep + barStep / 2;
+      const y = padT + plotH - ((p.temp - minT) / spanT) * plotH;
+      ctx.beginPath(); ctx.arc(x, y, 2.8, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+}
+
+function render7DayForecast() {
+  const grid = document.getElementById("forecast7Grid");
+  if (!dailyForecast.length) return;
+  const pNT = parseFloat(document.getElementById("inpPriceNT").value) || 4.20;
+  const pVT = parseFloat(document.getElementById("inpPriceVT").value) || 6.80;
+  const avgElec = (20 * pNT + 4 * pVT) / 24;
+  const dayNames = ["Ne", "Po", "Út", "St", "Čt", "Pá", "So"];
+
+  let weekTotalCost = 0, weekTotalKwh = 0;
+  grid.innerHTML = dailyForecast.map((d, idx) => {
+    const dt = new Date(d.date + "T12:00:00");
+    const avgT = (d.min + d.max) / 2;
+    const hp = calcHpParams(avgT);
+    const dayKwh = hp.powerKw * 24;
+    const dayCost = dayKwh * avgElec;
+    weekTotalCost += dayCost;
+    weekTotalKwh += dayKwh;
+
+    const label = idx === 0 ? "Dnes" : (idx === 1 ? "Zítra" : dayNames[dt.getDay()]);
+    return `<div class="f-day ${idx === 0 ? "today" : ""}">
+      <div class="f-name">${label}</div>
+      <div class="f-date">${dt.getDate()}.${dt.getMonth() + 1}.</div>
+      <div class="f-temps">${Math.round(d.min)}° / ${Math.round(d.max)}°</div>
+      <div class="f-cost">${Math.round(dayCost)} Kč</div>
+      <div class="f-kwh">~${dayKwh.toFixed(0)} kWh • COP ${hp.cop.toFixed(1)}</div>
+    </div>`;
+  }).join("");
+
+  document.getElementById("weekCostSummary").textContent =
+    `Týden celkem: ${Math.round(weekTotalCost)} Kč (~${Math.round(weekTotalKwh)} kWh)`;
+}
+
+async function fetchWeatherChotouchov() {
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${CHOTOUCHOV_LAT}&longitude=${CHOTOUCHOV_LON}&current=temperature_2m,relative_humidity_2m,wind_speed_10m&hourly=temperature_2m&daily=temperature_2m_min,temperature_2m_max&forecast_days=7&timezone=Europe%2FPrague`;
+    const res = await fetch(url);
+    const wd = await res.json();
+
+    const t = wd.current.temperature_2m;
+    const hum = wd.current.relative_humidity_2m;
+    const wind = wd.current.wind_speed_10m;
+
+    updateHeatPumpWidget(t, `Chotouchov • vlhkost ${hum} % • vítr ${wind} km/h`);
+
+    const nowHour = new Date().getHours();
+    hourlyForecast = [];
+    for (let i = 0; i < 24; i++) {
+      const idx = nowHour + i;
+      if (wd.hourly.temperature_2m[idx] !== undefined) {
+        hourlyForecast.push({ hour: (nowHour + i) % 24, temp: wd.hourly.temperature_2m[idx] });
+      }
+    }
+
+    dailyForecast = wd.daily.time.map((dateStr, i) => ({
+      date: dateStr,
+      min: wd.daily.temperature_2m_min[i],
+      max: wd.daily.temperature_2m_max[i]
+    }));
+
+    draw24hChart();
+    render7DayForecast();
+  } catch (e) {
+    const nowH = new Date().getHours();
+    hourlyForecast = Array.from({ length: 24 }, (_, i) => ({
+      hour: (nowH + i) % 24,
+      temp: +(currentTempC + Math.sin(((nowH + i - 9) / 24) * Math.PI * 2) * 3).toFixed(1)
+    }));
+    const today = new Date();
+    dailyForecast = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+      return { date: d.toISOString().slice(0, 10), min: currentTempC - 3, max: currentTempC + 4 };
+    });
+    updateHeatPumpWidget(currentTempC, "Chotouchov (offline – nepodařilo se načíst počasí)");
+    draw24hChart();
+    render7DayForecast();
+  }
+}
+
+function loadSettings() {
+  try {
+    const pNT = localStorage.getItem("hdo_price_nt"), pVT = localStorage.getItem("hdo_price_vt");
+    const theme = localStorage.getItem("hdo_theme") || "dark";
+    const mel = localStorage.getItem("hdo_melody") || "klasik", nm = localStorage.getItem("hdo_nightmute");
+    if (pNT) document.getElementById("inpPriceNT").value = pNT;
+    if (pVT) document.getElementById("inpPriceVT").value = pVT;
+    setTheme(theme);
+    melodyProfile = mel;
+    document.querySelectorAll(".melody-card").forEach(c => c.classList.remove("active"));
+    const melEl = document.getElementById("mel-" + mel);
+    if (melEl) melEl.classList.add("active");
+    if (nm === "0") toggleNightMute();
+  } catch (e) {}
+}
+
+function savePrices() {
+  try {
+    localStorage.setItem("hdo_price_nt", document.getElementById("inpPriceNT").value);
+    localStorage.setItem("hdo_price_vt", document.getElementById("inpPriceVT").value);
+  } catch (e) {}
+  updateHeatPumpWidget(currentTempC);
+  draw24hChart();
+  render7DayForecast();
+}
+
+function selectPreset(btn, watt, mins) {
+  document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("selected"));
+  btn.classList.add("selected");
+  document.getElementById("inpWatt").value = watt;
+  document.getElementById("inpMin").value = mins;
+  recalc();
+}
+
+function formatCz(num) { return num.toFixed(2).replace(".", ",") + " Kč"; }
+
+function recalc() {
+  const watt = Math.max(0, parseFloat(document.getElementById("inpWatt").value) || 0);
+  const mins = Math.max(1, parseInt(document.getElementById("inpMin").value) || 1);
+  const pNT = Math.max(0, parseFloat(document.getElementById("inpPriceNT").value) || 0);
+  const pVT = Math.max(0, parseFloat(document.getElementById("inpPriceVT").value) || 0);
+
+  const kwh = (watt / 1000) * (mins / 60);
+  const costNT = kwh * pNT, costVT = kwh * pVT, save = Math.max(0, costVT - costNT);
+  const pct = costVT > 0 ? Math.round((save / costVT) * 100) : 0;
+
+  document.getElementById("resKwh").textContent = `Spotřeba: ${kwh.toFixed(2).replace(".", ",")} kWh`;
+  document.getElementById("resCostNT").textContent = formatCz(costNT);
+  document.getElementById("resCostVT").textContent = formatCz(costVT);
+  document.getElementById("resSave").textContent = formatCz(save);
+  document.getElementById("resPct").textContent = `Ušetříš ${pct} %`;
+
+  const now = new Date(), curMin = now.getHours() * 60 + now.getMinutes();
+  const blocks = [];
+  for (let day = 0; day < 2; day++) {
+    WINDOWS.forEach(w => {
+      const s = day * 1440 + w.start, e = day * 1440 + w.end;
+      if (blocks.length > 0 && blocks[blocks.length - 1].end === s) blocks[blocks.length - 1].end = e;
+      else blocks.push({ start: s, end: e });
+    });
+  }
+  const advice = document.getElementById("adviceBox");
+  const curBlock = blocks.find(b => curMin >= b.start && curMin < b.end);
+  if (curBlock && (curBlock.end - curMin) >= mins) {
+    advice.style.borderLeftColor = "var(--nt)";
+    advice.innerHTML = `<strong>Ideální čas – zapni hned!</strong> Běží NT a zbývá ještě <strong>${curBlock.end - curMin} min</strong> (do ${formatMin(curBlock.end)}).`;
+  } else {
+    const nextFit = blocks.find(b => Math.max(b.start, curMin) + mins <= b.end);
+    advice.style.borderLeftColor = "var(--accent)";
+    if (nextFit) {
+      const startAt = Math.max(nextFit.start, curMin), waitMin = startAt - curMin;
+      const waitStr = waitMin >= 60 ? `${Math.floor(waitMin/60)} h ${waitMin%60} min` : `${waitMin} min`;
+      advice.innerHTML = `<strong>Doporučení:</strong> Nejbližší vhodné okno NT začíná v <strong>${formatMin(startAt)}</strong> (za ${waitStr}) a trvá do <strong>${formatMin(nextFit.end)}</strong>.`;
+    } else {
+      advice.innerHTML = `<strong>Poznámka:</strong> Cyklus je delší než nejdelší souvislé okno NT (7 h 40 min přes noc).`;
+    }
+  }
+}
+
+function update() {
+  const now = new Date(), h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+  const curMin = h * 60 + m, curSec = curMin * 60 + s;
+  const clockStr = `${pad(h)}:${pad(m)}:${pad(s)}`;
+
+  document.getElementById("clock").textContent = clockStr;
+  document.getElementById("kioskClock").textContent = clockStr;
+
+  const weekLine = document.getElementById("weekNowLine");
+  if (weekLine) weekLine.style.left = ((curSec / 86400) * 100) + "%";
+
+  let activeIdx = WINDOWS.findIndex(w => curMin >= w.start && curMin < w.end);
+  WINDOWS.forEach((_, idx) => document.getElementById("slot-" + idx).classList.toggle("active", idx === activeIdx));
+
+  const isNT = activeIdx !== -1;
+
+  let targetSec = 0, targetTimeStr = "", winProgress = 0;
+  if (isNT) {
+    const startMin = WINDOWS[activeIdx].start, endMin = WINDOWS[activeIdx].end;
+    targetSec = endMin === 1440 ? (86400 + WINDOWS[0].end * 60) : (endMin * 60);
+    targetTimeStr = formatMin(endMin === 1440 ? WINDOWS[0].end : endMin);
+    winProgress = ((curSec - startMin * 60) / (targetSec - startMin * 60)) * 100;
+  } else {
+    const nextWin = WINDOWS.find(w => w.start > curMin) || WINDOWS[0];
+    const prevWin = [...WINDOWS].reverse().find(w => w.end <= curMin);
+    const startSec = prevWin ? prevWin.end * 60 : 0;
+    targetSec = nextWin.start * 60; targetTimeStr = formatMin(nextWin.start);
+    winProgress = ((curSec - startSec) / Math.max(1, targetSec - startSec)) * 100;
+  }
+
+  let diff = targetSec - curSec; if (diff < 0) diff += 86400;
+  const remMin = Math.floor(diff / 60);
+  const isWarn = isNT && remMin <= 15;
+
+  const isNight = (h >= 22 || h < 7);
+  if (lastState !== null && lastState !== isNT) {
+    if (soundEnabled && !(nightMute && isNight)) playMelody(isNT ? "NT" : "VT");
+    updateHeatPumpWidget(currentTempC);
+    updateFavicon(isNT ? "#10b981" : "#ef4444");
+  }
+  if (lastState === null) updateFavicon(isNT ? "#10b981" : "#ef4444");
+  lastState = isNT;
+
+  document.body.classList.toggle("state-vt", !isNT);
+  document.body.classList.toggle("state-warn", isWarn);
+
+  const card = document.getElementById("statusCard"), main = document.getElementById("statusMain");
+  const semaforSub = document.getElementById("semaforSub");
+  const nextLabel = document.getElementById("nextLabel"), nextAt = document.getElementById("nextAt");
+  const kStatus = document.getElementById("kioskStatus"), kSub = document.getElementById("kioskSub");
+
+  if (isWarn) {
+    card.className = "status-card warn";
+    main.textContent = "NÍZKÝ TARIF KONČÍ";
+    semaforSub.textContent = "Už nespouštěj dlouhé spotřebiče";
+    nextLabel.textContent = "Vysoký tarif (VT) začne za:";
+    kStatus.className = "kiosk-status nt"; kStatus.textContent = "NT"; kSub.textContent = "Vysoký tarif (VT) začne za:";
+  } else if (isNT) {
+    card.className = "status-card nt";
+    main.textContent = "NÍZKÝ TARIF (NT)";
+    semaforSub.textContent = "Vyplatí se – můžeš zapnout spotřebiče";
+    nextLabel.textContent = "Vysoký tarif (VT) začne za:";
+    kStatus.className = "kiosk-status nt"; kStatus.textContent = "NT"; kSub.textContent = "Vysoký tarif (VT) začne za:";
+  } else {
+    card.className = "status-card vt";
+    main.textContent = "VYSOKÝ TARIF (VT)";
+    semaforSub.textContent = "Počkej s praním a myčkou";
+    nextLabel.textContent = "Nízký tarif (NT) začne za:";
+    kStatus.className = "kiosk-status vt"; kStatus.textContent = "VT"; kSub.textContent = "Nízký tarif (NT) začne za:";
+  }
+
+  document.getElementById("windowProgress").style.width = Math.min(100, Math.max(0, winProgress)) + "%";
+  const cdStr = `${pad(Math.floor(diff / 3600))}:${pad(Math.floor((diff % 3600) / 60))}:${pad(diff % 60)}`;
+  document.getElementById("countdown").textContent = cdStr;
+  document.getElementById("kioskCd").textContent = cdStr;
+  nextAt.textContent = `(v ${targetTimeStr})`;
+  document.title = `${isNT ? "NT" : "VT"} ${pad(Math.floor(diff / 3600))}:${pad(Math.floor((diff % 3600) / 60))} | HDO Chotouchov`;
+
+  document.getElementById("appliancesGrid").innerHTML = QUICK_APPS.map(a => {
+    const fits = isNT && remMin >= a.min;
+    return `<div class="app-chip ${fits ? "ok" : "no"}">
+      <span>${a.name}</span>
+      <span class="${fits ? "badge-ok" : "badge-no"}">${fits ? "✓" : "✕"}</span>
+    </div>`;
+  }).join("");
+}
+
+window.addEventListener("resize", draw24hChart);
+
+loadSettings();
+buildStaticUI();
+update();
+recalc();
+fetchWeatherChotouchov();
+setInterval(update, 1000);
+setInterval(fetchWeatherChotouchov, 15 * 60 * 1000);
+</script>
+</body>
+</html>
